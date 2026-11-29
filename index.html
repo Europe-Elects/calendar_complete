@@ -376,22 +376,23 @@ function render(){
   DATA.forEach(e=>{
     const hit=e.p.find(p=>p.en>=a && p.s<=b);
     if(!hit) return;
-    // An election already under way (e.g. first round done, second round today or later) is listed at its next
-    // round, so it shows under today / the coming weeks rather than only inside "Past six months".
-    const next=e.p.find(p=>p.en>=t && p.s<=b);
-    const started=e.p.some(p=>p.en<t);
-    const anchor = next && started ? (next.s<t ? t : next.s) : (hit.s<a ? a : hit.s);
+    const anchor = hit.s<a ? a : hit.s;
     const past = e.p.every(p=>p.en<t);
     inWin.push({e,anchor,past});
+    // An election already under way (first round done, a later round today or to come) is also listed at its
+    // next round, so it shows under today / the coming weeks as well as at its first round. "again" marks that
+    // second listing: it isn't counted twice.
+    const next=e.p.find(p=>p.en>=t && p.s<=b);
+    if(next && anchor<t){ const at = next.s<t ? t : next.s; if(+at!==+anchor) inWin.push({e,anchor:at,past:false,again:true}); }
   });
 
   // chips with counts (before category filter)
-  const counts={}; inWin.forEach(x=>counts[x.e.cat]=(counts[x.e.cat]||0)+1);
+  const counts={}; inWin.forEach(x=>{ if(!x.again) counts[x.e.cat]=(counts[x.e.cat]||0)+1; });
   const chips=document.getElementById("chips");
   chips.innerHTML=CATS.filter(c=>counts[c.id]).map(c=>
     `<button class="chip" data-c="${c.id}" aria-pressed="${!state.off.has(c.id)}" style="--k:var(${c.k})"><i></i>${c.name}<span class="n">${counts[c.id]}</span></button>`).join("");
 
-  const tc={}; inWin.forEach(x=>TAGS.forEach(g=>{if(g.has(x.e)) tc[g.id]=(tc[g.id]||0)+1;}));
+  const tc={}; inWin.forEach(x=>{ if(!x.again) TAGS.forEach(g=>{if(g.has(x.e)) tc[g.id]=(tc[g.id]||0)+1;}); });
   document.getElementById("tags").innerHTML=TAGS.map(g=>{const s=state.tags[g.id]||"";
     return `<button class="tf" data-t="${g.id}" data-s="${s}" title="Click: show only → hide → all"><span class="st">${s==="only"?"Only":s==="hide"?"Hidden":""}</span>${g.html}${g.label?" "+g.label:""}<span class="n">${tc[g.id]||0}</span></button>`;}).join("")
     + `<span class="hint">Click a tag: only → hide → all</span>`;
@@ -412,7 +413,8 @@ function render(){
   if(after.length) out.push(months(after,t));
   if(!list.length) out.push(`<div class="list"><div class="empty">No elections match these filters.</div></div>`);
   document.getElementById("out").innerHTML=out.join("");
-  document.getElementById("foot").textContent=`${list.length} of ${inWin.length} events shown. The window moves with today's date each time the page opens. Rounds, voting days and same-day regional contests are merged into one row. ${sourceNote}`;
+  const uniq=l=>l.filter(x=>!x.again).length;
+  document.getElementById("foot").textContent=`${uniq(list)} of ${uniq(inWin)} events shown. The window moves with today's date each time the page opens. Rounds, voting days and same-day regional contests are merged into one row. ${sourceNote}`;
 }
 
 let pastOpen=false;
