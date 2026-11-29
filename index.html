@@ -376,7 +376,11 @@ function render(){
   DATA.forEach(e=>{
     const hit=e.p.find(p=>p.en>=a && p.s<=b);
     if(!hit) return;
-    const anchor = hit.s<a ? a : hit.s;
+    // An election already under way (e.g. first round done, second round today or later) is listed at its next
+    // round, so it shows under today / the coming weeks rather than only inside "Past six months".
+    const next=e.p.find(p=>p.en>=t && p.s<=b);
+    const started=e.p.some(p=>p.en<t);
+    const anchor = next && started ? (next.s<t ? t : next.s) : (hit.s<a ? a : hit.s);
     const past = e.p.every(p=>p.en<t);
     inWin.push({e,anchor,past});
   });
